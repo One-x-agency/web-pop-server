@@ -20,6 +20,7 @@ export default async function validateUserSocketHandShake(
         if (!payload || payload.type !== TOKEN_TYPES.USER_ACCESS_TOKEN)
             throw new ServerError('UNAUTHORIZED', 'invalid token');
 
+        socket.data.user = { id: payload.user_id as string };
         socket.join(payload.user_id as string);
 
         next();

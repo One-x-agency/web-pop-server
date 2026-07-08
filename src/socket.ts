@@ -2,6 +2,7 @@ import { Server } from 'socket.io';
 import { Server as HttpServer } from 'http';
 import Logger from '@/shared/configs/logger.js';
 import Handler from '@/socket.events.js';
+import validateUserSocketHandShake from '@/modules/auth/middlewares/validate-socket-handshake.js';
 
 
 import { createClient } from 'redis';
@@ -46,6 +47,8 @@ export async function initSocket (server: HttpServer) {
     });
 
     socketIo = io;
+
+    io.use(validateUserSocketHandShake);
 
     initSocketHandler(io);
 

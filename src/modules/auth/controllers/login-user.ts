@@ -1,14 +1,16 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { DatabaseClient } from '@/shared/helpers/database.helper.js';
 import { STATUS_CODES } from '@/shared/constants/status-codes.js';
-import { TOKEN_TYPES } from '../auth.constant.js';
+import { TOKEN_TYPES, ACCESS_TOKEN_TTL } from '../auth.constant.js';
 import z from 'zod';
 import bcrypt from 'bcryptjs';
 import { createJWTToken } from '@/shared/utilities/token.js';
 
 export const ValidationSchema = {
     body: z.object({
-        email: z.string().trim().min(1).max(255),
+        // Registration lowercases the email, so login must too or mixed-case
+        // logins never match the stored row.
+        email: z.string().trim().toLowerCase().min(1).max(255),
         password: z.string().trim().min(5).max(255),
     }),
 };
@@ -23,17 +25,18 @@ export async function Controller(
 
     const user = await db.queryOne('SELECT * FROM users WHERE email = $1', [email]);
 
-    if (!user)
-        return res.status(STATUS_CODES.NOT_FOUND).json({ message: 'Invalid email or password' });
+    // Same status and message for unknown email, OAuth-only account (no
+    // password hash), and wrong password — anything else enumerates accounts.
+    const isPasswordValid = user?.password_hash
+        ? await bcrypt.compare(password, user.password_hash)
+        : false;
 
-    const isPasswordValid = await bcrypt.compare(password, user.password_hash);
-
-    if (!isPasswordValid)
-        return res.status(STATUS_CODES.BAD_REQUEST).json({ message: 'Invalid email or password' });
+    if (!user || !isPasswordValid)
+        return res.status(STATUS_CODES.UNAUTHORIZED).json({ message: 'Invalid email or password' });
 
     const accessToken = await createJWTToken(
         { type: TOKEN_TYPES.USER_ACCESS_TOKEN, user_id: user.id },
-        '24h',
+        ACCESS_TOKEN_TTL,
     );
 
     return res.status(STATUS_CODES.OK).json({

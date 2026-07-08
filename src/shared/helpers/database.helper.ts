@@ -1,7 +1,7 @@
 import { pool } from '@/shared/configs/database.js';
 
 type PrimitiveParam = string | number | boolean | null | Date;
-type QueryParams = PrimitiveParam[];
+type QueryParams = (PrimitiveParam | PrimitiveParam[])[];
 type NamedParams = Record<string, PrimitiveParam | undefined>;
 
 function convertNamedQueryToPositional(sqlStmt: string, params: NamedParams = {}) {

@@ -49,8 +49,8 @@ router.post('/reminders', authMiddleware, validate(remindersController.reminderS
 router.get('/reminders', authMiddleware, withDatabase(remindersController.getReminders));
 router.patch('/reminders/:id', authMiddleware, validate(remindersController.updateReminderSchema), withDatabase(remindersController.updateReminder));
 router.delete('/reminders/:id', authMiddleware, withDatabase(remindersController.deleteReminder));
-router.patch('/reminders/:id/status', authMiddleware, withDatabase(remindersController.toggleReminderStatus));
-router.post('/reminders/:id/snooze', authMiddleware, withDatabase(remindersController.snoozeReminder));
+router.patch('/reminders/:id/status', authMiddleware, validate(remindersController.toggleStatusSchema), withDatabase(remindersController.toggleReminderStatus));
+router.post('/reminders/:id/snooze', authMiddleware, validate(remindersController.snoozeSchema), withDatabase(remindersController.snoozeReminder));
 router.post('/reminders/:id/complete', authMiddleware, withDatabase(remindersController.completeReminder));
 
 // Tags

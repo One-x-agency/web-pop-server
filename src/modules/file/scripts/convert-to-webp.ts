@@ -13,8 +13,6 @@ export async function task() {
             ( key LIKE '%.png' OR key LIKE '%.jpg' OR key LIKE '%.jpeg')
     `);
 
-    console.log(filesToConvert);
-
     const db = await Database.getConnection();
 
     try {

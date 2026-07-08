@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { DatabaseClient } from '@/shared/helpers/database.helper.js';
 import { STATUS_CODES as StatusCodes } from '@/shared/constants/status-codes.js';
-import { TOKEN_TYPES } from '../auth.constant.js';
+import { TOKEN_TYPES, ACCESS_TOKEN_TTL } from '../auth.constant.js';
 import z from 'zod';
 import RedisClient from '@/shared/configs/redis.js';
 import { createJWTToken, decryptEncryptedToken } from '@/shared/utilities/token.js';
@@ -39,6 +39,9 @@ export async function Controller(
         password: string;
     };
 
+    // One-shot OTP: consume it before creating the account so it can't be replayed.
+    await RedisClient.del(token);
+
     const passwordHash = await bcrypt.hash(password, 10);
 
     const newUser = await db.queryOne(
@@ -52,7 +55,7 @@ export async function Controller(
 
     const accessToken = await createJWTToken(
         { type: TOKEN_TYPES.USER_ACCESS_TOKEN, user_id: newUser.id },
-        '1h',
+        ACCESS_TOKEN_TTL,
     );
 
     return res.status(StatusCodes.OK).json({

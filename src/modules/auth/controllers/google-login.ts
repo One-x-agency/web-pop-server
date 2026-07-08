@@ -3,10 +3,12 @@ import { OAuth2Client } from 'google-auth-library';
 import type { DatabaseClient } from '@/shared/helpers/database.helper.js';
 import { STATUS_CODES } from '@/shared/constants/status-codes.js';
 import { createJWTToken } from '@/shared/utilities/token.js';
-import { TOKEN_TYPES } from '../auth.constant.js';
+import { TOKEN_TYPES, ACCESS_TOKEN_TTL } from '../auth.constant.js';
 import z from 'zod';
+import env from '@/shared/configs/env.js';
+import Logger from '@/shared/configs/logger.js';
 
-const googleClientId = process.env.GOOGLE_CLIENT_ID;
+const googleClientId = env.GOOGLE_CLIENT_ID;
 const client = new OAuth2Client(googleClientId);
 
 export const ValidationSchema = {
@@ -51,11 +53,20 @@ export async function Controller(
     let user = await db.queryOne('SELECT * FROM users WHERE firebase_uid = $1', [sub]);
 
     if (!user) {
-      // Create new user
-      user = await db.queryOne(
-        'INSERT INTO users (name, email, firebase_uid, avatar_url) VALUES ($1, $2, $3, $4) RETURNING *',
-        [name || 'User', email, sub, picture]
-      );
+      // An email/password account with this address may already exist —
+      // link it instead of hitting the unique-email constraint.
+      const existingByEmail = await db.queryOne('SELECT * FROM users WHERE email = $1', [email.toLowerCase()]);
+      if (existingByEmail) {
+        user = await db.queryOne(
+          'UPDATE users SET firebase_uid = $1, avatar_url = COALESCE(avatar_url, $2), updated_at = NOW() WHERE id = $3 RETURNING *',
+          [sub, picture, existingByEmail.id]
+        );
+      } else {
+        user = await db.queryOne(
+          'INSERT INTO users (name, email, firebase_uid, avatar_url) VALUES ($1, $2, $3, $4) RETURNING *',
+          [name || 'User', email.toLowerCase(), sub, picture]
+        );
+      }
     } else if (user.name !== (name || 'User') || user.avatar_url !== picture || user.email !== email) {
       // Update existing user if details changed
       user = await db.queryOne(
@@ -64,10 +75,10 @@ export async function Controller(
       );
     }
 
-    // 3. Issue our own long-lived JWT (7 days)
+    // 3. Issue our own JWT
     const accessToken = await createJWTToken(
       { type: TOKEN_TYPES.USER_ACCESS_TOKEN, user_id: user.id },
-      '7d',
+      ACCESS_TOKEN_TTL,
     );
 
     return res.status(STATUS_CODES.OK).json({
@@ -81,7 +92,7 @@ export async function Controller(
       },
     });
   } catch (error) {
-    console.error('Google Auth Error:', error);
+    Logger.error(`Google Auth Error: ${error}`);
     return res.status(STATUS_CODES.UNAUTHORIZED).json({ 
       success: false, 
       message: 'Authentication failed' 

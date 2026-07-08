@@ -8,6 +8,18 @@ export async function renderEmailTemplates(templateName: string, data: Record<st
     return ejs.renderFile(templatePath, data);
 }
 
+// One pooled transport for the process instead of a new connection per email.
+const transport = nodemailer.createTransport({
+    host: env.SMTP_HOST,
+    port: env.SMTP_PORT,
+    secure: true,
+    pool: true,
+    auth: {
+        user: env.SMTP_USER,
+        pass: env.SMTP_PASSWORD,
+    },
+});
+
 export async function sendMail({
     to,
     subject,
@@ -17,15 +29,6 @@ export async function sendMail({
     subject: string;
     html: string;
 }) {
-    const transport = nodemailer.createTransport({
-        host: env.SMTP_HOST,
-        port: env.SMTP_PORT,
-        secure: true,
-        auth: {
-            user: env.SMTP_USER,
-            pass: env.SMTP_PASSWORD,
-        },
-    });
     const result = await transport.sendMail({
         from: env.SMTP_USER,
         to,

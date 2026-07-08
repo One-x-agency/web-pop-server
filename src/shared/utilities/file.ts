@@ -42,18 +42,14 @@ export async function convertToWebp(fileKey: string) {
  * @param files - The array to store the file keys
  * @returns The array of file keys
  */
-export async function getAllFileKeys(dir: string = env.FILE_STORAGE_PATH, files = []) {
+export async function getAllFileKeys(dir: string = env.FILE_STORAGE_PATH) {
+    // readdir with `recursive: true` already walks subdirectories; recursing
+    // manually on top of it produced duplicate and wrongly-joined keys (only
+    // the basename is in entry.name), which is dangerous for the flush
+    // scripts that unlink files based on these keys.
     const entries = await fsp.readdir(dir, { recursive: true, withFileTypes: true });
 
-    for (const entry of entries) {
-        if (entry.isFile()) {
-            files.push(path.join(dir, entry.name).replace(env.FILE_STORAGE_PATH + '/', ''));
-        }
-
-        if (entry.isDirectory()) {
-            await getAllFileKeys(path.join(env.FILE_STORAGE_PATH, entry.name), files);
-        }
-    }
-
-    return files;
+    return entries
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)));
 }

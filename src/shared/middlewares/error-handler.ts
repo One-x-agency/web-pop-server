@@ -4,6 +4,7 @@ import { POSTGRES_ERROR_CODES } from '@/shared/constants/postgres-error-codes.js
 import ValidationError from '@/shared/utilities/validation-error.class.js';
 import Logger from '@/shared/configs/logger.js';
 import ServerError from '@/shared/utilities/server-error.class.js';
+import env from '@/shared/configs/env.js';
 
 const errorHandler = (err: any, req: Request, res: Response, next: NextFunction) => {
     if (err instanceof ValidationError) {
@@ -32,12 +33,15 @@ const errorHandler = (err: any, req: Request, res: Response, next: NextFunction)
 
     return res.status(500).json({
         code: 'internal_server_error',
-        details: {
-            developer: {
-                message: err.message || 'Internal server error',
-                stack: err.stack,
+        // Never leak internals (messages, stack traces, SQL) to clients in production.
+        ...(env.ENV !== 'production' && {
+            details: {
+                developer: {
+                    message: err.message || 'Internal server error',
+                    stack: err.stack,
+                },
             },
-        },
+        }),
         message: 'Internal server error',
     });
 };
