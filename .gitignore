@@ -14,3 +14,8 @@ node_modules
 /files
 
 FCM.json
+
+# Added by Auto-Setup
+dist/
+build/
+
